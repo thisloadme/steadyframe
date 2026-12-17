@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0f1523">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/app.js" defer></script>
+  <title>SteadyFrame · Video stabilizer</title>
+</head>
+<body>
+  <header>
+    <div class="shell topbar">
+      <div class="brand"><i class="frame-icon" aria-hidden="true"></i>SteadyFrame</div>
+      <span class="app-label">Video stabilizer</span>
+      <span class="local">Local processing</span>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <h1>Video stabilizer</h1>
+      <p>Reduce camera shake and export a smoother MP4.</p>
+    </div>
+    <div class="workspace">
+      <section class="panel settings" aria-labelledby="source-heading">
+        <h2 id="source-heading">Source video</h2>
+        <div class="drop" id="drop-zone">
+          <i class="upload-icon" aria-hidden="true">↑</i>
+          <p id="file-name">Drag and drop a video here</p>
+          <span id="file-size">or</span>
+          <input type="file" accept=".mp4,.mov,.webm,.mkv" id="file-input" hidden>
+          <button class="choose" id="choose" type="button">Choose video</button>
+          <small>MP4, MOV, WebM, MKV · Up to 2 GB</small>
+        </div>
+        <fieldset class="processing" id="processing">
+          <legend>Processing mode</legend>
+          <label class="auto-mode">
+            <input type="radio" name="mode" value="auto" aria-describedby="auto-help" checked>
+            <span>Auto Reframe</span>
+          </label>
+          <p id="auto-help">Adjusts the crop as the camera moves to reduce visible borders.</p>
+          <p class="strength-label">Stabilizer strength</p>
+          <div class="strengths">
+            <label><input type="radio" name="mode" value="light"><span>Light</span></label>
+            <label><input type="radio" name="mode" value="balanced"><span>Balanced</span></label>
+            <label><input type="radio" name="mode" value="strong"><span>Strong</span></label>
+          </div>
+        </fieldset>
+        <div class="export">
+          <label for="resolution">Export resolution</label>
+          <select id="resolution">
+            <option value="source">Original size</option>
+            <option value="uhd">UHD (4K)</option>
+          </select>
+          <p id="resolution-help" hidden>Export up to 3840 × 2160 in landscape or 2160 × 3840 in portrait. Smaller videos are upscaled.</p>
+        </div>
+        <div class="actions">
+          <button class="primary" id="start" type="button" disabled>Auto reframe video</button>
+          <a class="download" id="download" aria-disabled="true">Download MP4</a>
+        </div>
+        <div class="job" id="job" hidden>
+          <div class="job-line"><span id="phase" role="status"></span><span id="percent"></span></div>
+          <progress id="progress" max="100" aria-label="Video processing progress"></progress>
+        </div>
+        <p class="notice" id="notice" role="alert" hidden></p>
+      </section>
+      <section class="panel previews" aria-labelledby="preview-heading">
+        <h2 id="preview-heading">Preview</h2>
+        <div class="preview-grid">
+          <div>
+            <h3>Original</h3>
+            <div class="screen">
+              <div class="placeholder" id="original-empty">
+                <i class="camera-icon" aria-hidden="true"></i>
+                <span id="source-message">No video selected</span>
+              </div>
+              <video id="original" controls playsinline preload="metadata" aria-label="Original video" hidden></video>
+            </div>
+          </div>
+          <div>
+            <h3>Stabilized</h3>
+            <div class="screen">
+              <div class="placeholder" id="output-empty">
+                <i class="camera-icon" aria-hidden="true"></i>
+                <span>Result appears here</span>
+              </div>
+              <video id="output" controls playsinline preload="metadata" aria-label="Stabilized video" hidden></video>
+            </div>
+            <p id="output-size" hidden></p>
+          </div>
+        </div>
+        <p class="preview-note" id="preview-note">Compare both videos after processing.</p>
+        <button type="button" class="compare" id="compare" hidden>Play both from the start</button>
+      </section>
+    </div>
+    <footer>Videos stay on this device.</footer>
+  </main>
+</body>
+</html>
