@@ -31,24 +31,12 @@ header { background: var(--panel); border-bottom: 1px solid var(--line); }
 .topbar { min-height: 78px; display: flex; gap: 30px; align-items: center; padding-inline: 12px; }
 .brand { display: flex; align-items: center; gap: 16px; font-size: 29px; font-weight: 750; letter-spacing: -.04em; }
 .frame-icon {
-  --corner: linear-gradient(#8190ff, #8190ff);
   width: 36px;
   height: 36px;
   flex: none;
-  border-radius: 3px;
-  background:
-    var(--corner) top left / 37% 11% no-repeat,
-    var(--corner) top left / 11% 37% no-repeat,
-    var(--corner) top right / 37% 11% no-repeat,
-    var(--corner) top right / 11% 37% no-repeat,
-    var(--corner) bottom left / 37% 11% no-repeat,
-    var(--corner) bottom left / 11% 37% no-repeat,
-    var(--corner) bottom right / 37% 11% no-repeat,
-    var(--corner) bottom right / 11% 37% no-repeat;
 }
 .app-label { border-left: 1px solid #77839d; padding: 5px 0 5px 30px; font-size: 22px; }
-.local { margin-left: auto; font-size: 18px; display: flex; align-items: center; gap: 11px; }
-.local::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: #45cf77; }
+.storage { margin-left: auto; font-size: 16px; color: var(--muted); text-align: right; }
 
 .intro { padding: 24px 12px 29px; }
 h1 { font-size: clamp(34px, 4vw, 52px); line-height: 1.12; letter-spacing: -.035em; }
@@ -164,7 +152,23 @@ h3 { font-size: 22px; margin-bottom: 14px; }
 .job-line { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--muted); }
 progress { margin-top: 8px; width: 100%; accent-color: #8796ff; }
 .notice { color: #ffc2bf; line-height: 1.45; }
-footer { margin-top: 46px; border-top: 1px solid var(--line); color: var(--muted); padding: 14px 8px 23px; font-size: 17px; }
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 46px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  padding: 14px 8px 23px;
+  font-size: 17px;
+}
+footer a, .policy a { color: var(--focus); text-underline-offset: 3px; }
+.policy { max-width: 760px; padding-block: 38px; }
+.policy h1 { margin: 22px 0 14px; }
+.policy section { margin-top: 30px; }
+.policy h2 { margin-bottom: 10px; }
+.policy p { color: var(--muted); line-height: 1.6; }
 
 @media (min-width: 1021px) {
   .drop { padding-bottom: 23px; gap: 9px; }
@@ -186,8 +190,7 @@ footer { margin-top: 46px; border-top: 1px solid var(--line); color: var(--muted
   .brand { font-size: 22px; gap: 9px; }
   .frame-icon { width: 24px; height: 24px; }
   .app-label { display: none; }
-  .local { font-size: 13px; gap: 6px; }
-  .local::before { width: 8px; height: 8px; }
+  .storage { font-size: 13px; }
   .intro { padding-inline: 0; padding-bottom: 20px; }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   .settings, .previews { grid-area: auto; }

@@ -4,23 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f1523">
-  <link rel="icon" href="data:,">
+  <meta name="description" content="Reduce camera shake with SteadyFrame. Choose automatic reframing or a stabilizer strength, compare both videos, and download an MP4 in up to 4K UHD.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="SteadyFrame">
+  <meta property="og:title" content="SteadyFrame | Video Stabilizer and Auto Reframe">
+  <meta property="og:description" content="Smooth shaky video with Auto Reframe or three stabilization strengths. Compare the result and export an MP4 in up to 4K UHD.">
+  <!-- PUBLIC METADATA -->
+  <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
-  <title>SteadyFrame · Video stabilizer</title>
+  <title>SteadyFrame | Video Stabilizer and Auto Reframe</title>
 </head>
 <body>
   <header>
     <div class="shell topbar">
-      <div class="brand"><i class="frame-icon" aria-hidden="true"></i>SteadyFrame</div>
-      <span class="app-label">Video stabilizer</span>
-      <span class="local">Local processing</span>
+      <div class="brand"><img class="frame-icon" src="/favicon.png" width="36" height="36" alt="">SteadyFrame</div>
+      <!--<span class="app-label">Video stabilizer</span>-->
+      <span class="storage">MadeBy: Riyanto Budi</span>
     </div>
   </header>
   <main class="shell">
     <div class="intro">
       <h1>Video stabilizer</h1>
-      <p>Reduce camera shake and export a smoother MP4.</p>
+      <p>Reduce camera shake with Auto Reframe or three stabilization strengths. Export an MP4 in up to 4K UHD.</p>
     </div>
     <div class="workspace">
       <section class="panel settings" aria-labelledby="source-heading">
@@ -31,7 +37,7 @@
           <span id="file-size">or</span>
           <input type="file" accept=".mp4,.mov,.webm,.mkv" id="file-input" hidden>
           <button class="choose" id="choose" type="button">Choose video</button>
-          <small>MP4, MOV, WebM, MKV · Up to 2 GB</small>
+          <small>MP4, MOV, WebM, MKV · Up to 500 MB</small>
         </div>
         <fieldset class="processing" id="processing">
           <legend>Processing mode</legend>
@@ -94,7 +100,10 @@
         <button type="button" class="compare" id="compare" hidden>Play both from the start</button>
       </section>
     </div>
-    <footer>Videos stay on this device.</footer>
+    <footer>
+      <span>Upload and export files are deleted within 24 hours.</span>
+      <a href="/privacy">Privacy policy</a>
+    </footer>
   </main>
 </body>
 </html>

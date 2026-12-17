@@ -4,6 +4,8 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
+import time
 from fractions import Fraction
 
 RESOLUTIONS = {"source", "uhd"}
@@ -31,17 +33,25 @@ class VideoError(Exception):
     """A processing error that can be shown to the user."""
 
 
-def probe(source, folder):
+def remaining_time(deadline):
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise VideoError("This upload expired. Choose the video again.")
+    return remaining
+
+
+def probe(source, folder, deadline):
     try:
         result = subprocess.run(
             ["ffprobe", "-v", "error", *INPUT_OPTIONS, "-select_streams", "V:0",
              "-show_entries", "stream=avg_frame_rate,duration:format=duration",
              "-of", "json", source],
-            cwd=folder, capture_output=True, check=True, timeout=30,
+            cwd=folder, capture_output=True, check=True, timeout=min(30, remaining_time(deadline)),
         )
         metadata = json.loads(result.stdout)
         stream = metadata["streams"][0]
     except (subprocess.SubprocessError, ValueError, KeyError, IndexError) as exc:
+        remaining_time(deadline)
         raise VideoError("This file has no readable video. Choose an MP4, MOV, WebM, or MKV video.") from exc
 
     try:
@@ -59,28 +69,36 @@ def probe(source, folder):
     return fps or 30, None
 
 
-def run_pass(args, folder, update):
+def run_pass(args, folder, update, deadline):
     env = {**os.environ, "OMP_NUM_THREADS": "4"}
+    timeout = remaining_time(deadline)
     with tempfile.TemporaryFile() as errors:
         with subprocess.Popen(
             ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
              "-filter_threads", "2", "-progress", "pipe:1", *args],
             cwd=folder, env=env, stdout=subprocess.PIPE, stderr=errors, text=True,
         ) as process:
-            for line in process.stdout:
-                key, _, value = line.strip().partition("=")
-                if key == "out_time_us" and value.lstrip("-").isdigit():
-                    update(int(value) / 1_000_000)
-            if process.wait():
+            timer = threading.Timer(timeout, process.kill)
+            timer.start()
+            try:
+                for line in process.stdout:
+                    key, _, value = line.strip().partition("=")
+                    if key == "out_time_us" and value.lstrip("-").isdigit():
+                        update(int(value) / 1_000_000)
+                status = process.wait()
+            finally:
+                timer.cancel()
+            remaining_time(deadline)
+            if status:
                 errors.seek(max(0, errors.tell() - 4096))
                 print(errors.read().decode(errors="replace").strip(), flush=True)
                 raise VideoError("FFmpeg could not finish this video. Try a different file or a shorter clip.")
 
 
-def stabilize(folder, resolution, mode, report):
+def stabilize(folder, resolution, mode, report, deadline):
     source = "source.video"
     report("Reading video", 0)
-    fps, duration = probe(source, folder)
+    fps, duration = probe(source, folder, deadline)
     shakiness, window, zoom = MODES[mode]
     smoothing = max(1, min(120, round(fps * window)))
     zoomspeed = min(5, 15 / fps)
@@ -106,7 +124,7 @@ def stabilize(folder, resolution, mode, report):
 
     run_pass(
         [*video_input, "-an", "-vf", detect, "-f", "null", "-"],
-        folder, pass_progress("Analyzing camera motion", 0, 45),
+        folder, pass_progress("Analyzing camera motion", 0, 45), deadline,
     )
     run_pass(
         [*video_input, "-map", "0:a:0?", "-vf", correct, "-fps_mode", "passthrough",
@@ -115,5 +133,5 @@ def stabilize(folder, resolution, mode, report):
          "-map_metadata", "-1", "-map_chapters", "-1", "stabilized.mp4"],
         folder, pass_progress(
             "Reframing and encoding" if mode == "auto" else "Stabilizing and encoding", 45, 100
-        ),
+        ), deadline,
     )

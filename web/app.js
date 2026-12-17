@@ -11,6 +11,7 @@ const start = $("start");
 const processing = $("processing");
 const resolution = $("resolution");
 const compare = $("compare");
+const maxUpload = 500_000_000;
 
 let selectedFile;
 let originalUrl;
@@ -40,8 +41,12 @@ function clearResult() {
 
 function selectFile(file) {
   if (busy || !file) return;
-  if (!/\.(mp4|mov|webm|mkv)$/i.test(file.name) || !file.size || file.size > 2 * 1024 ** 3) {
-    showNotice("Choose a non-empty MP4, MOV, WebM, or MKV file up to 2 GB.");
+  if (file.size > maxUpload) {
+    showNotice("Choose a video of 500 MB or less.");
+    return;
+  }
+  if (!/\.(mp4|mov|webm|mkv)$/i.test(file.name) || !file.size) {
+    showNotice("Choose a non-empty MP4, MOV, WebM, or MKV file.");
     return;
   }
   showNotice();
@@ -54,9 +59,9 @@ function selectFile(file) {
   $("source-message").textContent = "Loading original preview…";
   original.src = originalUrl;
   $("file-name").textContent = file.name;
-  $("file-size").textContent = file.size >= 1024 ** 2
-    ? `${(file.size / 1024 ** 2).toFixed(1)} MB`
-    : `${Math.ceil(file.size / 1024)} KB`;
+  $("file-size").textContent = file.size >= 1_000_000
+    ? `${(file.size / 1_000_000).toFixed(1)} MB`
+    : `${Math.ceil(file.size / 1_000)} KB`;
   choose.textContent = "Change video";
   $("job").hidden = true;
   start.disabled = false;
@@ -78,13 +83,13 @@ function upload(file, exportSize, mode) {
     request.setRequestHeader("Content-Type", "application/octet-stream");
     request.upload.onprogress = (event) => {
       const percent = event.lengthComputable ? Math.floor(100 * event.loaded / event.total) : null;
-      updateProgress("Reading local file", percent);
+      updateProgress("Uploading video", percent);
     };
     request.onload = () => {
       if (request.status === 202 && request.response?.id) resolve(request.response.id);
       else reject(new Error(request.response?.error || "Could not start stabilization."));
     };
-    request.onerror = () => reject(new Error("The local server is unreachable. Check that SteadyFrame is running."));
+    request.onerror = () => reject(new Error("The server is unreachable. Check your connection and try again."));
     request.send(file);
   });
 }
@@ -197,7 +202,7 @@ start.addEventListener("click", async () => {
   original.pause();
   clearResult();
   showNotice();
-  updateProgress("Reading local file", 0);
+  updateProgress("Uploading video", 0);
 
   try {
     const jobId = await upload(selectedFile, exportSize, mode);
@@ -211,7 +216,7 @@ start.addEventListener("click", async () => {
     $("preview-note").textContent = "Play the original and stabilized videos to compare camera motion.";
   } catch (error) {
     $("job").hidden = true;
-    showNotice(error instanceof TypeError ? "Could not reach the local server. Try again." : error.message);
+    showNotice(error instanceof TypeError ? "Could not reach the server. Try again." : error.message);
   } finally {
     busy = false;
     start.disabled = choose.disabled = processing.disabled = resolution.disabled = false;
