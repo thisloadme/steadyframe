@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="icon" href="/favicon.png" type="image/png">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/admin.css">
+  <script src="/admin.js" defer></script>
+  <title>SteadyFrame | Admin dashboard</title>
+</head>
+<body>
+  <header>
+    <div class="shell topbar">
+      <div class="brand"><img class="frame-icon" src="/favicon.png" width="36" height="36" alt="">SteadyFrame</div>
+      <span class="app-label">Admin</span>
+      <a class="storage admin-link" href="/">Open app ↗</a>
+    </div>
+  </header>
+  <main class="shell admin">
+    <div class="admin-heading">
+      <div><h1>Overview</h1><p class="muted">Application activity and video processing</p></div>
+      <div class="admin-controls"><span id="worker" class="worker">Checking worker…</span><button id="refresh" class="compare">Refresh</button></div>
+    </div>
+    <p id="status" class="muted status" role="status">Loading metrics…</p>
+    <div id="dashboard" hidden>
+      <div class="section-heading"><h2>Lifetime totals</h2><span class="muted">Since tracking started</span></div>
+      <section class="metric-grid" aria-label="Lifetime totals">
+        <article class="panel metric"><span>Successful videos</span><strong id="success" class="positive">—</strong><small>Completed MP4 exports</small></article>
+        <article class="panel metric"><span>Home page views</span><strong id="page_views">—</strong><small>Includes repeat views and bots</small></article>
+        <article class="panel metric"><span>Success rate</span><strong id="rate">—</strong><small>Of completed render attempts</small></article>
+        <article class="panel metric"><span>Failed videos</span><strong id="failed">—</strong><small>Render attempts with errors</small></article>
+        <article class="panel metric"><span>Render attempts</span><strong id="started">—</strong><small>Fully uploaded videos</small></article>
+        <article class="panel metric"><span>Average render time</span><strong id="average">—</strong><small>Successful attempts</small></article>
+        <article class="panel metric"><span>Uploaded data</span><strong id="upload_bytes">—</strong><small>Source videos received</small></article>
+        <article class="panel metric"><span>Download requests</span><strong id="download_requests">—</strong><small>Includes partial requests and retries</small></article>
+      </section>
+      <div class="section-heading"><h2>Activity over time</h2><label>Period <select id="period"><option value="7">7 days</option><option value="30" selected>30 days</option></select></label></div>
+      <section class="charts" aria-label="Daily activity">
+        <article class="panel chart-panel"><h3>Home page views</h3><p class="chart-total" id="traffic-total"></p><div class="chart" id="traffic-chart" aria-hidden="true"></div><p class="chart-dates" id="traffic-dates"></p></article>
+        <article class="panel chart-panel"><h3>Video results</h3><p class="chart-total" id="results-total"></p><div class="chart" id="results-chart" aria-hidden="true"></div><p class="chart-dates" id="results-dates"></p><div class="legend"><span><i class="swatch success"></i>Successful</span><span><i class="swatch failed"></i>Failed</span></div></article>
+      </section>
+      <section class="details" aria-label="Processing breakdown">
+        <article class="panel"><h3>Processing modes</h3><div id="mode-breakdown" class="breakdown"></div></article>
+        <article class="panel"><h3>Export resolutions</h3><div id="resolution-breakdown" class="breakdown"></div><h3 class="subheading">Rejected uploads</h3><div id="rejections" class="breakdown"></div></article>
+      </section>
+      <section class="panel daily-panel"><h3>Daily activity <small>UTC</small></h3><div class="table-scroll" tabindex="0" aria-label="Daily activity table"><table><thead><tr><th scope="col">Date</th><th scope="col">Views</th><th scope="col">Started</th><th scope="col">Successful</th><th scope="col">Failed</th><th scope="col">Downloads*</th></tr></thead><tbody id="daily"></tbody></table></div><p class="muted table-note">*Download requests. Started and completed renders may fall on different days.</p></section>
+    </div>
+  </main>
+</body>
+</html>

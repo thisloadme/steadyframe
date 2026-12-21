@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import threading
 import time
@@ -16,6 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from stabilizer import MODES, RESOLUTIONS, VideoError, stabilize
+from metrics import Metrics
 
 WEB = Path(__file__).resolve().parent / "web"
 ASSETS = {
@@ -24,6 +26,9 @@ ASSETS = {
     "/favicon.png": ("favicon.png", "image/png"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/admin": ("admin.html", "text/html; charset=utf-8"),
+    "/admin.css": ("admin.css", "text/css; charset=utf-8"),
+    "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
 }
 MAX_UPLOAD = 500_000_000
 BLOCK = 1024**2
@@ -40,6 +45,7 @@ class Jobs:
         self.lock = threading.Lock()
         self.render_slot = threading.Lock()
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.metrics = Metrics(self.folder / "metrics.sqlite3")
 
     def remove_orphans(self):
         # A restart invalidates all previous job links for this server port.
@@ -64,6 +70,8 @@ class Jobs:
                 del self.entries[job_id]
 
     def run(self, job_id, folder, resolution, mode, deadline):
+        started = time.monotonic()
+
         def report(stage, percent):
             with self.lock:
                 self.entries[job_id].update(stage=stage, percent=percent)
@@ -71,6 +79,8 @@ class Jobs:
         result = {"state": "error", "error": "Could not process the video."}
 
         try:
+            self.metrics.record(started=1, upload_bytes=(folder / "source.video").stat().st_size,
+                                **{f"mode_{mode}": 1, f"resolution_{resolution}": 1})
             stabilize(folder, resolution, mode, report, deadline)
             result = {"state": "done"}
         except VideoError as exc:
@@ -91,6 +101,11 @@ class Jobs:
             except OSError as exc:
                 print(f"Temporary file cleanup failed: {exc}", flush=True)
             finally:
+                elapsed_ms = round((time.monotonic() - started) * 1000)
+                if result["state"] == "done":
+                    self.metrics.record(success=1, success_ms=elapsed_ms)
+                else:
+                    self.metrics.record(failed=1)
                 with self.lock:
                     self.entries[job_id] = {**result, "expires": deadline}
                 self.render_slot.release()
@@ -162,10 +177,12 @@ class AppHandler(BaseHTTPRequestHandler):
         if length <= 0:
             return self.send_json(400, {"error": "Choose a non-empty video file."})
         if length > MAX_UPLOAD:
+            self.server.jobs.metrics.record(oversized=1)
             return self.send_json(413, {"error": "Choose a video of 500 MB or less."})
 
         jobs = self.server.jobs
         if not jobs.render_slot.acquire(blocking=False):
+            jobs.metrics.record(busy_rejected=1)
             return self.send_json(409, {"error": "Another video is processing. Try again when it finishes."})
 
         job_id = uuid.uuid4().hex
@@ -219,15 +236,24 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Open SteadyFrame from its configured address."})
         url = urlsplit(self.path)
         path = url.path
+        if path == "/api/admin/metrics":
+            try:
+                data = self.server.jobs.metrics.snapshot()
+            except sqlite3.Error:
+                return self.send_json(503, {"error": "Metrics are temporarily unavailable."})
+            data["busy"] = self.server.jobs.render_slot.locked()
+            return self.send_json(200, data)
         if path in ASSETS:
             filename, mime = ASSETS[path]
             data = (WEB / filename).read_bytes()
             if mime.startswith("text/html"):
                 data = data.replace(b"<!-- PUBLIC METADATA -->", self.public_metadata(path).encode())
+            if path == "/" and self.command == "GET":
+                self.server.jobs.metrics.record(page_views=1)
             return self.send_bytes(200, mime, data)
         if path == "/robots.txt":
             sitemap = f"Sitemap: {self.server.public_url}/sitemap.xml\n" if self.server.public_url else ""
-            return self.send_bytes(200, "text/plain; charset=utf-8", f"User-agent: *\nDisallow: /api/\n{sitemap}".encode())
+            return self.send_bytes(200, "text/plain; charset=utf-8", f"User-agent: *\nDisallow: /api/\nDisallow: /admin\n{sitemap}".encode())
         if path == "/sitemap.xml" and self.server.public_url:
             base = escape(self.server.public_url)
             sitemap = (
@@ -309,6 +335,8 @@ class AppHandler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return
+        if filename:
+            self.server.jobs.metrics.record(download_requests=1)
         source.seek(start)
         while remaining:
             time_left = deadline - time.monotonic()

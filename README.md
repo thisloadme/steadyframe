@@ -30,3 +30,9 @@ Start SteadyFrame with `python3 app.py --public-url https://steadyframe.example`
 The public origin supplies the canonical URLs, WebSite metadata, and `/sitemap.xml`. The sitemap includes the app and `/privacy`, while `/robots.txt` excludes job routes. Submit the public sitemap through the site's search console after deployment.
 
 Server files are in `$XDG_CACHE_HOME/steadyframe/<port>`, with `~/.cache` as the default cache location. Use a private cache directory that persists across restarts. The public privacy policy is at `/privacy`.
+
+## Admin dashboard
+
+Open `/admin` directly, for example <http://127.0.0.1:8789/admin>. The dashboard and `/api/admin/metrics` are available without authentication and expose aggregate counts only. The dashboard refreshes every 30 seconds.
+
+Statistics start when the updated server runs and persist across restarts in `metrics.sqlite3` in the instance cache directory. Daily totals use UTC. Page views count GET requests to the application home page, including repeat visits and bots. Processing results count completed render attempts, while download requests can include retries or partial requests. An interrupted server process may leave a started render without a terminal result.
