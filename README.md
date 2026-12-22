@@ -35,7 +35,7 @@ Start SteadyFrame with `python3 app.py --public-url https://steadyframe.example`
 
 For guest quotas behind a reverse proxy, pass `--trust-proxy` only when the backend is reachable exclusively through that trusted proxy. The proxy must overwrite `X-Real-IP` with the verified client IP, for example `proxy_set_header X-Real-IP $remote_addr;` with Nginx. Never pass through a client-supplied value. Use one application instance per database and a persistent private video directory. PostgreSQL stores metadata and usage; FFmpeg output remains on disk.
 
-The public origin supplies the canonical URLs, WebSite metadata, and `/sitemap.xml`. The sitemap includes the app and `/privacy`, while `/robots.txt` excludes job routes. Submit the public sitemap through the site's search console after deployment.
+The public origin supplies the canonical URLs, WebSite metadata, and the dynamically generated `/sitemap.xml`. The sitemap includes the app and `/privacy`, while `/robots.txt` excludes API and admin routes. Without a configured public origin, the sitemap is unavailable and canonical metadata is omitted. After deployment, open `https://your-domain/sitemap.xml` and `https://your-domain/robots.txt` to check their URLs, then verify the domain in Google Search Console and submit the sitemap. Replace `your-domain` with the actual domain.
 
 Server files are in `$XDG_CACHE_HOME/steadyframe/<port>`, with `~/.cache` as the default cache location. Use a private cache directory that persists across restarts. The public privacy policy is at `/privacy`.
 

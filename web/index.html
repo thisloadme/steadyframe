@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0f1523">
-  <meta name="description" content="Reduce camera shake with SteadyFrame. Choose automatic reframing or a stabilizer strength, compare both videos, and download an MP4 in up to 4K UHD.">
+  <meta name="description" content="Stabilize shaky video online with SteadyFrame. Upload up to 500 MB, compare the result, and download an MP4 at the original size or up to 4K UHD.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SteadyFrame">
-  <meta property="og:title" content="SteadyFrame | Video Stabilizer and Auto Reframe">
-  <meta property="og:description" content="Smooth shaky video with Auto Reframe or three stabilization strengths. Compare the result and export an MP4 in up to 4K UHD.">
+  <meta property="og:title" content="Online Video Stabilizer | SteadyFrame">
+  <meta property="og:description" content="Reduce camera shake, compare your videos, and download a stabilized MP4 with SteadyFrame.">
   <!-- PUBLIC METADATA -->
   <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
   <script src="/account.js" defer></script>
-  <title>SteadyFrame | Video Stabilizer and Auto Reframe</title>
+  <title>Online Video Stabilizer | SteadyFrame</title>
 </head>
 <body>
   <header>
@@ -26,8 +26,8 @@
   </header>
   <main class="shell">
     <div class="intro">
-      <h1>Video stabilizer</h1>
-      <p>Reduce camera shake with Auto Reframe or three stabilization strengths. Export an MP4 in up to 4K UHD.</p>
+      <h1>Stabilize shaky video online</h1>
+      <p>Reduce camera shake with Auto Reframe or a stabilizer strength. Compare the result and download an MP4 in up to 4K UHD.</p>
       <p class="quota" id="quota" role="status">Checking video allowance…</p>
     </div>
     <div class="workspace">
@@ -115,6 +115,25 @@
       <h2>Plans</h2><div class="plan-grid">
         <article class="panel plan"><h3>Free</h3><strong>Rp0 <small>/ month</small></strong><p>5 videos per account each month. Save exports or delete after 24 hours.</p><button class="compare" id="free-plan" type="button">Create free account</button></article>
         <article class="panel plan"><h3>Pro</h3><strong>Rp59,000 <small>/ month</small></strong><p>Unlimited video exports. Save exports or delete after 24 hours.</p><button class="choose" id="pro-plan" type="button">Upgrade via WhatsApp</button><p class="plan-status" id="plan-status" role="status"></p></article>
+      </div>
+    </section>
+    <section class="guide" aria-labelledby="guide-heading">
+      <h2 id="guide-heading">How to stabilize a video</h2>
+      <ol class="guide-steps">
+        <li><strong>Choose a video</strong><span>Upload an MP4, MOV, WebM, or MKV file up to 500 MB.</span></li>
+        <li><strong>Pick a processing mode</strong><span>Use Auto Reframe to adjust the crop as the camera moves, or choose Light, Balanced, or Strong stabilization.</span></li>
+        <li><strong>Compare and download</strong><span>Preview the original and result, then download an MP4 at the original size or up to 4K UHD.</span></li>
+      </ol>
+      <div class="guide-answers">
+        <div>
+          <h2>What happens to my video?</h2>
+          <p>Your video is uploaded to the processing server. The original and intermediate files are removed when processing ends. Exports expire 24 hours after upload by default; signed-in users can choose to save an export to their account.</p>
+          <a href="/privacy">Read the privacy policy</a>
+        </div>
+        <div>
+          <h2>What should I expect from stabilization?</h2>
+          <p>SteadyFrame crops video edges as needed to reduce camera shake. Large movements can require a visible crop, and existing motion blur can remain. Choosing 4K for a smaller video increases its pixel count.</p>
+        </div>
       </div>
     </section>
     <dialog id="account-dialog" class="panel account-dialog">

@@ -211,6 +211,14 @@ footer a, .policy a { color: var(--focus); text-underline-offset: 3px; }
 .retention legend { font-size: 17px; font-weight: 650; padding: 0 8px 0 0; }
 .retention label { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .account-library, .pricing { margin-top: 24px; }
+.guide { margin: 56px 8px 0; }
+.guide-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 0; margin: 24px 0 40px; list-style-position: inside; }
+.guide-steps li { border-top: 1px solid var(--line); padding-top: 16px; color: var(--focus); }
+.guide-steps strong { color: var(--text); }
+.guide-steps span { display: block; margin-top: 8px; color: var(--muted); line-height: 1.6; }
+.guide-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+.guide-answers p { margin-top: 12px; color: var(--muted); line-height: 1.6; }
+.guide-answers a { display: inline-block; margin-top: 12px; color: var(--focus); text-underline-offset: 3px; }
 .section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .video-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .video-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -227,4 +235,4 @@ footer a, .policy a { color: var(--focus); text-underline-offset: 3px; }
 .account-dialog input { width: 100%; min-height: 44px; background: var(--screen); color: var(--text); border: 1px solid var(--line); font: inherit; padding: 10px; border-radius: 7px; }
 .account-dialog form .compare { margin: 0; }
 #account-details p { margin-top: 8px; overflow-wrap: anywhere; }
-@media (max-width: 640px) { .plan-grid { grid-template-columns: 1fr; } .account-nav { gap: 8px; font-size: 14px; } .account-nav .compare { padding: 8px; } .video-row { flex-wrap: wrap; } .video-row > div { flex-basis: 100%; } }
+@media (max-width: 640px) { .plan-grid, .guide-steps, .guide-answers { grid-template-columns: 1fr; } .guide { margin: 40px 0 0; } .guide-steps { gap: 16px; } .account-nav { gap: 8px; font-size: 14px; } .account-nav .compare { padding: 8px; } .video-row { flex-wrap: wrap; } .video-row > div { flex-basis: 100%; } }
