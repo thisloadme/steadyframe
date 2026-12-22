@@ -13,6 +13,7 @@
   <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96">
   <link rel="stylesheet" href="/app.css">
   <script src="/app.js" defer></script>
+  <script src="/account.js" defer></script>
   <title>SteadyFrame | Video Stabilizer and Auto Reframe</title>
 </head>
 <body>
@@ -20,13 +21,14 @@
     <div class="shell topbar">
       <div class="brand"><img class="frame-icon" src="/favicon.png" width="36" height="36" alt="">SteadyFrame</div>
       <!--<span class="app-label">Video stabilizer</span>-->
-      <span class="storage">MadeBy: Riyanto Budi</span>
+      <nav class="storage account-nav" aria-label="Account"><a href="#pricing">Pricing</a><a href="/admin" id="admin-link" hidden>Admin</a><button class="compare" id="account-button" type="button">Sign in</button></nav>
     </div>
   </header>
   <main class="shell">
     <div class="intro">
       <h1>Video stabilizer</h1>
       <p>Reduce camera shake with Auto Reframe or three stabilization strengths. Export an MP4 in up to 4K UHD.</p>
+      <p class="quota" id="quota" role="status">Checking video allowance…</p>
     </div>
     <div class="workspace">
       <section class="panel settings" aria-labelledby="source-heading">
@@ -61,6 +63,11 @@
           </select>
           <p id="resolution-help" hidden>Export up to 3840 × 2160 in landscape or 2160 × 3840 in portrait. Smaller videos are upscaled.</p>
         </div>
+        <fieldset class="retention" id="retention" hidden>
+          <legend>Video storage</legend>
+          <label><input type="radio" name="retention" value="temporary" checked> Delete after 24 hours</label>
+          <label><input type="radio" name="retention" value="saved"> Save to my account</label>
+        </fieldset>
         <div class="actions">
           <button class="primary" id="start" type="button" disabled>Auto reframe video</button>
           <a class="download" id="download" aria-disabled="true">Download MP4</a>
@@ -100,8 +107,24 @@
         <button type="button" class="compare" id="compare" hidden>Play both from the start</button>
       </section>
     </div>
+    <section class="panel account-library" id="library" hidden>
+      <div class="section-title"><h2>My videos</h2><button type="button" class="compare" id="refresh-library">Refresh</button></div>
+      <p id="library-status" role="status"></p><div id="video-list"></div>
+    </section>
+    <section id="pricing" class="pricing">
+      <h2>Plans</h2><div class="plan-grid">
+        <article class="panel plan"><h3>Free</h3><strong>Rp0 <small>/ month</small></strong><p>5 videos per account each month. Save exports or delete after 24 hours.</p><button class="compare" id="free-plan" type="button">Create free account</button></article>
+        <article class="panel plan"><h3>Pro</h3><strong>Rp59,000 <small>/ month</small></strong><p>Unlimited video exports. Save exports or delete after 24 hours.</p><button class="choose" id="pro-plan" type="button">Request Pro</button><p class="plan-status" id="plan-status" role="status"></p></article>
+      </div>
+    </section>
+    <dialog id="account-dialog" class="panel account-dialog">
+      <div class="section-title"><h2 id="auth-title">Sign in</h2><button class="compare" id="close-account" type="button" aria-label="Close">Close</button></div>
+      <form id="auth-form"><label>Email<input type="email" name="email" autocomplete="email" required maxlength="254"></label><label>Password<input type="password" name="password" autocomplete="current-password" required minlength="8" maxlength="128"></label><button class="choose" type="submit" id="auth-submit">Sign in</button><button class="compare" type="button" id="auth-switch">Create an account</button></form>
+      <div id="account-details" hidden><p id="account-email"></p><p id="account-plan"></p><button class="compare" type="button" id="logout">Sign out</button></div>
+      <p class="notice" id="auth-status" role="alert" hidden></p>
+    </dialog>
     <footer>
-      <span>Upload and export files are deleted within 24 hours.</span>
+      <span>Uploads are temporary. Exports expire after 24 hours unless saved to your account.</span>
       <a href="/privacy">Privacy policy</a>
     </footer>
   </main>

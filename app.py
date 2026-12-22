@@ -5,19 +5,23 @@ import json
 import os
 import re
 import shutil
-import sqlite3
+import getpass
+import ipaddress
 import subprocess
 import threading
 import time
 import uuid
 from contextlib import suppress
 from html import escape
+from http.cookies import SimpleCookie, CookieError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from stabilizer import MODES, RESOLUTIONS, VideoError, stabilize
 from metrics import Metrics
+from database import Database
+import psycopg
 
 WEB = Path(__file__).resolve().parent / "web"
 ASSETS = {
@@ -29,37 +33,48 @@ ASSETS = {
     "/admin": ("admin.html", "text/html; charset=utf-8"),
     "/admin.css": ("admin.css", "text/css; charset=utf-8"),
     "/admin.js": ("admin.js", "text/javascript; charset=utf-8"),
+    "/account.js": ("account.js", "text/javascript; charset=utf-8"),
 }
 MAX_UPLOAD = 500_000_000
 BLOCK = 1024**2
 RETENTION = 24 * 60 * 60
 JOB_ID = re.compile(r"[0-9a-f]{32}")
 JOB_ROUTE = re.compile(r"/api/jobs/([0-9a-f]{32})(/video)?")
+JOB_LOG_ROUTE = re.compile(r"/api/jobs/[0-9a-f]{32}(?:/video|/delete)?")
 IO_ERRORS = (BrokenPipeError, ConnectionResetError, TimeoutError)
 
 
 class Jobs:
-    def __init__(self, folder):
+    def __init__(self, folder, db):
         self.folder = Path(folder)
         self.entries = {}
         self.lock = threading.Lock()
         self.render_slot = threading.Lock()
         self.folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.metrics = Metrics(self.folder / "metrics.sqlite3")
+        self.db = db
+        self.metrics = Metrics(db)
+        self.metrics.import_legacy(self.folder / "metrics.sqlite3")
 
     def remove_orphans(self):
-        # A restart invalidates all previous job links for this server port.
+        self.db.recover()
         for folder in self.folder.iterdir():
-            if JOB_ID.fullmatch(folder.name):
+            if not JOB_ID.fullmatch(folder.name):
+                continue
+            job = self.db.job(folder.name)
+            if not job or job["state"] != "done" or not job["available"]:
                 shutil.rmtree(folder)
+                if job:
+                    self.db.deleted(folder.name)
+        with self.db.connect() as conn:
+            completed = conn.execute("SELECT id FROM video_jobs WHERE state='done' AND deleted_at IS NULL").fetchall()
+        for job in completed:
+            if not (self.folder / job["id"] / "stabilized.mp4").is_file():
+                self.db.deleted(job["id"])
 
     def prune(self, now):
         with self.lock:
-            expired = [
-                job_id for job_id, entry in self.entries.items()
-                if entry["state"] != "processing" and entry["expires"] <= now
-            ]
-            for job_id in expired:
+            for row in self.db.expired():
+                job_id = row["id"]
                 try:
                     shutil.rmtree(self.folder / job_id)
                 except FileNotFoundError:
@@ -67,7 +82,8 @@ class Jobs:
                 except OSError as exc:
                     print(f"Expired video cleanup will retry: {exc}", flush=True)
                     continue
-                del self.entries[job_id]
+                self.db.deleted(job_id)
+                self.entries.pop(job_id, None)
 
     def run(self, job_id, folder, resolution, mode, deadline):
         started = time.monotonic()
@@ -100,15 +116,19 @@ class Jobs:
                 pass
             except OSError as exc:
                 print(f"Temporary file cleanup failed: {exc}", flush=True)
+                result = {"state": "error", "error": "Could not finish temporary file cleanup. Try again."}
             finally:
                 elapsed_ms = round((time.monotonic() - started) * 1000)
                 if result["state"] == "done":
                     self.metrics.record(success=1, success_ms=elapsed_ms)
                 else:
                     self.metrics.record(failed=1)
-                with self.lock:
-                    self.entries[job_id] = {**result, "expires": deadline}
-                self.render_slot.release()
+                try:
+                    self.db.job_state(job_id, result["state"], result.get("error"))
+                finally:
+                    with self.lock:
+                        self.entries.pop(job_id, None)
+                    self.render_slot.release()
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -117,15 +137,18 @@ class LocalServer(ThreadingHTTPServer):
     def service_actions(self):
         now = time.monotonic()
         if now >= self.next_cleanup:
-            self.jobs.prune(now)
-            self.next_cleanup = now + 1
+            try:
+                self.jobs.prune(now)
+            except psycopg.Error as exc:
+                print(f"Cleanup will retry: {exc}", flush=True)
+            self.next_cleanup = now + 15
 
 
 class AppHandler(BaseHTTPRequestHandler):
     timeout = 60
 
     def send_json(self, status, value):
-        self.send_bytes(status, "application/json", json.dumps(value).encode())
+        self.send_bytes(status, "application/json", json.dumps(value, default=lambda item: item.isoformat()).encode())
 
     def send_bytes(self, status, mime, data):
         self.send_response(status)
@@ -133,6 +156,8 @@ class AppHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if hasattr(self, "session_cookie"):
+            self.send_header("Set-Cookie", self.session_cookie)
         if mime == "application/json":
             self.send_header("X-Robots-Tag", "noindex")
         self.end_headers()
@@ -149,13 +174,120 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def log_request(self, code="-", size="-"):
         path = urlsplit(self.path).path
-        if JOB_ROUTE.fullmatch(path):
+        if JOB_LOG_ROUTE.fullmatch(path):
             path = "/api/jobs/[job]"
         self.log_message('"%s %s %s" %s %s', self.command, path, self.request_version, code, size)
 
     def do_POST(self):
         with suppress(*IO_ERRORS):
-            self.upload()
+            try:
+                if urlsplit(self.path).path == "/api/jobs":
+                    self.upload()
+                else:
+                    self.account_action()
+            except psycopg.Error:
+                self.send_json(503, {"error": "Service temporarily unavailable."})
+
+    @property
+    def db(self):
+        return self.server.jobs.db
+
+    def token(self):
+        try:
+            cookie = SimpleCookie(self.headers.get("Cookie", ""))
+            return cookie["steadyframe"].value if "steadyframe" in cookie else None
+        except CookieError:
+            return None
+
+    def account(self):
+        return self.db.account(self.token())
+
+    def guest_key(self):
+        address = self.client_address[0]
+        if self.server.trust_proxy:
+            address = self.headers.get("X-Real-IP", address)
+        try:
+            ip = ipaddress.ip_address(address)
+        except ValueError:
+            ip = ipaddress.ip_address(self.client_address[0])
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        return self.db.guest_key(ip.compressed)
+
+    def set_session(self, token, age=2592000):
+        secure = "; Secure" if self.server.public_url.startswith("https://") else ""
+        self.session_cookie = f"steadyframe={token}; Path=/; HttpOnly; SameSite=Lax; Max-Age={age}{secure}"
+
+    def body(self):
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 8192 or self.headers.get("Content-Type") != "application/json":
+                raise ValueError()
+            value = json.loads(self.rfile.read(size))
+            if not isinstance(value, dict):
+                raise ValueError()
+            return value
+        except (ValueError, UnicodeError):
+            return {}
+
+    def account_action(self):
+        if not self.allowed_request():
+            return self.send_json(403, {"error": "Invalid request origin."})
+        path = urlsplit(self.path).path
+        if path in {"/api/register", "/api/login"}:
+            if not self.db.allow_auth_attempt(self.guest_key()):
+                return self.send_json(429, {"error": "Too many attempts. Try again in a minute."})
+            body = self.body()
+            email, password = body.get("email"), body.get("password")
+            if not isinstance(email, str) or not isinstance(password, str) or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip()) or len(email) > 254 or not 8 <= len(password) <= 128:
+                return self.send_json(400, {"error": "Enter a valid email and a password of 8–128 characters."})
+            email = email.strip().lower()
+            if path == "/api/register":
+                try:
+                    account_id = self.db.create_account(email, password)
+                except psycopg.errors.UniqueViolation:
+                    return self.send_json(409, {"error": "An account already exists for this email."})
+            else:
+                account_id = self.db.authenticate(email, password)
+                if not account_id:
+                    return self.send_json(401, {"error": "Invalid email or password."})
+            self.db.logout(self.token())
+            self.set_session(self.db.session(account_id))
+            return self.send_json(200, {"ok": True})
+        if path == "/api/logout":
+            self.db.logout(self.token())
+            self.set_session("", 0)
+            return self.send_json(200, {"ok": True})
+        account = self.account()
+        if not account:
+            return self.send_json(401, {"error": "Sign in first."})
+        if path == "/api/upgrade":
+            self.db.upgrade_request(account["id"])
+            return self.send_json(200, {"ok": True})
+        if path == "/api/admin/plan" and account["is_admin"]:
+            body = self.body()
+            if type(body.get("id")) is not int or type(body.get("active")) is not bool:
+                return self.send_json(400, {"error": "Invalid plan change."})
+            if not self.db.set_pro(body["id"], body["active"]):
+                return self.send_json(404, {"error": "Account not found."})
+            return self.send_json(200, {"ok": True})
+        match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})/delete", path)
+        if match:
+            job_id = match.group(1)
+            jobs = self.server.jobs
+            with jobs.lock:
+                job = self.db.job(job_id)
+                if not job or job["account_id"] != account["id"] or job["state"] != "done":
+                    return self.send_json(404, {"error": "Video unavailable."})
+                try:
+                    shutil.rmtree(jobs.folder / job_id)
+                except FileNotFoundError:
+                    pass
+                except OSError:
+                    return self.send_json(500, {"error": "Could not delete the video. Try again."})
+                self.db.deleted(job_id)
+            return self.send_json(200, {"ok": True})
+        return self.send_json(404, {"error": "Page not found."})
 
     def upload(self):
         if not self.allowed_request():
@@ -181,6 +313,11 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.send_json(413, {"error": "Choose a video of 500 MB or less."})
 
         jobs = self.server.jobs
+        account = self.account()
+        account_id = account["id"] if account else None
+        saved = options.get("save", ["0"])[0] == "1"
+        if saved and not account:
+            return self.send_json(401, {"error": "Sign in to save videos."})
         if not jobs.render_slot.acquire(blocking=False):
             jobs.metrics.record(busy_rejected=1)
             return self.send_json(409, {"error": "Another video is processing. Try again when it finishes."})
@@ -189,7 +326,13 @@ class AppHandler(BaseHTTPRequestHandler):
         folder = jobs.folder / job_id
         deadline = time.monotonic() + RETENTION
         launched = False
+        reserved = False
         try:
+            filename = re.sub(r"[\x00-\x1f\x7f/\\]", "_", options.get("filename", ["video"])[0])[:250]
+            reserved = self.db.reserve(job_id, account_id, self.guest_key(), filename, saved)
+            if not reserved:
+                jobs.metrics.record(quota_rejected=1)
+                return self.send_json(429, {"error": "Monthly video limit reached. Upgrade to Pro." if account else "You used your free guest video. Create an account for 5 videos per month."})
             folder.mkdir()
             with (folder / "source.video").open("wb") as target:
                 while length:
@@ -206,6 +349,7 @@ class AppHandler(BaseHTTPRequestHandler):
                 jobs.entries[job_id] = {
                     "state": "processing", "stage": "Reading video", "percent": 0, "expires": deadline
                 }
+            self.db.job_state(job_id, "processing")
             threading.Thread(target=jobs.run, args=(job_id, folder, resolution, mode, deadline)).start()
             launched = True
         except IO_ERRORS:
@@ -222,12 +366,21 @@ class AppHandler(BaseHTTPRequestHandler):
                     with jobs.lock:
                         jobs.entries[job_id] = {"state": "error", "expires": time.monotonic()}
                 finally:
-                    jobs.render_slot.release()
+                    try:
+                        if reserved:
+                            self.db.job_state(job_id, "error", "Upload interrupted.")
+                    finally:
+                        with jobs.lock:
+                            jobs.entries.pop(job_id, None)
+                        jobs.render_slot.release()
         self.send_json(202, {"id": job_id})
 
     def do_GET(self):
         with suppress(*IO_ERRORS):
-            self.get_resource()
+            try:
+                self.get_resource()
+            except psycopg.Error:
+                self.send_json(503, {"error": "Service temporarily unavailable."})
 
     do_HEAD = do_GET
 
@@ -236,12 +389,35 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.send_json(403, {"error": "Open SteadyFrame from its configured address."})
         url = urlsplit(self.path)
         path = url.path
+        if path == "/api/account":
+            account = self.account()
+            with self.db.connect() as conn:
+                used = self.db.usage(conn, account["id"] if account else None, self.guest_key())
+            return self.send_json(200, {"account": account, "used": used, "limit": None if account and account["pro"] else 5 if account else 1})
+        if path == "/api/videos":
+            account = self.account()
+            if not account:
+                return self.send_json(401, {"error": "Sign in first."})
+            return self.send_json(200, self.db.videos(account["id"]))
+        if path in {"/admin", "/api/admin/metrics", "/api/admin/accounts"}:
+            account = self.account()
+            if not account or not account["is_admin"]:
+                if path == "/admin":
+                    self.send_response(303)
+                    self.send_header("Location", "/")
+                    self.end_headers()
+                    return
+                return self.send_json(403, {"error": "Admin access required."})
+        if path == "/api/admin/accounts":
+            return self.send_json(200, self.db.accounts())
         if path == "/api/admin/metrics":
             try:
                 data = self.server.jobs.metrics.snapshot()
-            except sqlite3.Error:
+            except psycopg.Error:
                 return self.send_json(503, {"error": "Metrics are temporarily unavailable."})
             data["busy"] = self.server.jobs.render_slot.locked()
+            accounts = self.db.accounts()
+            data["users"] = {"total": len(accounts), "pro": sum(a["pro"] for a in accounts), "free": sum(not a["pro"] for a in accounts), "pending": sum(bool(a["upgrade_requested_at"]) for a in accounts)}
             return self.send_json(200, data)
         if path in ASSETS:
             filename, mime = ASSETS[path]
@@ -268,11 +444,14 @@ class AppHandler(BaseHTTPRequestHandler):
             return self.send_json(404, {"error": "Page not found."})
         job_id, video = match.groups()
         jobs = self.server.jobs
+        account = self.account()
         with jobs.lock:
-            entry = jobs.entries.get(job_id, {})
-            if entry and entry["expires"] <= time.monotonic():
-                entry = {}
-            if video and entry.get("state") == "done":
+            job = self.db.job(job_id)
+            if not job or not job["available"] or (job["account_id"] is not None and (not account or account["id"] != job["account_id"])) or (job["guest_key"] and job["guest_key"] != self.guest_key()):
+                return self.send_json(404, {"error": "This result expired or is unavailable."})
+            entry = jobs.entries.get(job_id, {"state": job["state"], "error": job["error"]})
+            deadline = float("inf") if job["saved"] and job["state"] == "done" else time.monotonic() + max(0, job["expires_at"].timestamp() - time.time())
+            if video and job["state"] == "done" and (jobs.folder / job_id / "stabilized.mp4").is_file():
                 # Open while holding the lock so cleanup cannot remove the file first.
                 source = (jobs.folder / job_id / "stabilized.mp4").open("rb")
             else:
@@ -280,7 +459,7 @@ class AppHandler(BaseHTTPRequestHandler):
         if source:
             with source:
                 filename = parse_qs(url.query).get("download", [None])[0]
-                return self.send_video(source, filename, entry["expires"])
+                return self.send_video(source, filename, deadline)
         if entry and not video:
             return self.send_json(200, {key: value for key, value in entry.items() if key != "expires"})
         self.send_json(404, {"error": "This result expired or is unavailable. Stabilize the video again."})
@@ -351,9 +530,22 @@ class AppHandler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="Run the SteadyFrame local video stabilizer.")
     parser.add_argument("--port", type=int, default=8789)
+    parser.add_argument("--database-url", default=os.environ.get("DATABASE_URL"))
+    parser.add_argument("--trust-proxy", action="store_true", help="Trust X-Real-IP from a private, configured reverse proxy.")
+    parser.add_argument("--create-admin", metavar="EMAIL", help="Create an administrator and exit.")
     parser.add_argument("--public-url", default=os.environ.get("STEADYFRAME_PUBLIC_URL", ""),
                         help="Public site origin when served behind a reverse proxy.")
     args = parser.parse_args()
+    if not args.database_url:
+        parser.error("Set DATABASE_URL or --database-url to a PostgreSQL connection string.")
+    db = Database(args.database_url)
+    if args.create_admin:
+        email = args.create_admin.strip().lower()
+        password = getpass.getpass("Admin password: ")
+        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email) or not 8 <= len(password) <= 128:
+            parser.error("Enter a valid email and password of 8–128 characters.")
+        db.create_account(email, password, admin=True)
+        return
     public = urlsplit(args.public_url.rstrip("/"))
     if args.public_url and (
         public.scheme not in {"http", "https"} or not public.hostname or public.username
@@ -369,8 +561,9 @@ def main():
 
     with LocalServer(("127.0.0.1", args.port), AppHandler) as server:
         cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-        server.jobs = Jobs(cache / "steadyframe" / str(server.server_port))
+        server.jobs = Jobs(cache / "steadyframe" / str(server.server_port), db)
         server.jobs.remove_orphans()
+        server.trust_proxy = args.trust_proxy
         server.public_url = public.geturl().lower()
         server.public_host = public.netloc.lower()
         print(f"SteadyFrame is ready at http://127.0.0.1:{server.server_port}", flush=True)
@@ -379,7 +572,7 @@ def main():
         except KeyboardInterrupt:
             # Let the active upload or render release its files before removing the directory.
             with server.jobs.render_slot:
-                server.jobs.prune(float("inf"))
+                server.jobs.prune(time.monotonic())
 
 
 if __name__ == "__main__":

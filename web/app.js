@@ -78,7 +78,8 @@ function updateProgress(stage, percent) {
 function upload(file, exportSize, mode) {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open("POST", `/api/jobs?${new URLSearchParams({ resolution: exportSize, mode })}`);
+    const save = !$('retention').hidden && document.querySelector('input[name="retention"]:checked').value === 'saved';
+    request.open("POST", `/api/jobs?${new URLSearchParams({ resolution: exportSize, mode, save: save ? '1' : '0', filename: file.name })}`);
     request.responseType = "json";
     request.setRequestHeader("Content-Type", "application/octet-stream");
     request.upload.onprogress = (event) => {
@@ -197,6 +198,7 @@ start.addEventListener("click", async () => {
   const exportSize = resolution.value;
   const mode = processing.querySelector("input:checked").value;
   busy = true;
+  $("retention").disabled = $("account-button").disabled = true;
   start.disabled = choose.disabled = processing.disabled = resolution.disabled = true;
   start.textContent = "Processing…";
   original.pause();
@@ -219,7 +221,9 @@ start.addEventListener("click", async () => {
     showNotice(error instanceof TypeError ? "Could not reach the server. Try again." : error.message);
   } finally {
     busy = false;
+    $("retention").disabled = $("account-button").disabled = false;
     start.disabled = choose.disabled = processing.disabled = resolution.disabled = false;
     updateActionLabel();
+    window.dispatchEvent(new Event('video-updated'));
   }
 });

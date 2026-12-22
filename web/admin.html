@@ -25,6 +25,14 @@
     </div>
     <p id="status" class="muted status" role="status">Loading metrics…</p>
     <div id="dashboard" hidden>
+      <div class="section-heading"><h2>Accounts</h2><span class="muted">Current plans</span></div>
+      <section class="metric-grid" aria-label="Account totals">
+        <article class="panel metric"><span>Total users</span><strong id="users-total">—</strong></article>
+        <article class="panel metric"><span>Free users</span><strong id="users-free">—</strong></article>
+        <article class="panel metric"><span>Pro users</span><strong id="users-pro">—</strong></article>
+        <article class="panel metric"><span>Pending upgrades</span><strong id="users-pending">—</strong></article>
+      </section>
+      <section class="panel daily-panel"><h3>Manage accounts</h3><p class="muted" id="accounts-status" role="status">Loading accounts…</p><div class="table-scroll" tabindex="0" aria-label="Accounts table"><table><thead><tr><th scope="col">Email</th><th scope="col">Registered</th><th scope="col">Plan</th><th scope="col">Pro until</th><th scope="col">Request</th><th scope="col">Action</th></tr></thead><tbody id="accounts"></tbody></table></div></section>
       <div class="section-heading"><h2>Lifetime totals</h2><span class="muted">Since tracking started</span></div>
       <section class="metric-grid" aria-label="Lifetime totals">
         <article class="panel metric"><span>Successful videos</span><strong id="success" class="positive">—</strong><small>Completed MP4 exports</small></article>

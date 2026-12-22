@@ -85,6 +85,7 @@ function renderPeriod() {
 function render(data) {
   snapshot = data;
   const totals = data.totals;
+  for (const metric of ['total', 'free', 'pro', 'pending']) $('users-' + metric).textContent = number(data.users[metric]);
   const success = value(totals, 'success');
   const completed = success + value(totals, 'failed');
   for (const metric of ['success', 'page_views', 'failed', 'started', 'download_requests']) {
@@ -97,7 +98,7 @@ function render(data) {
   $('worker').className = `worker ${data.busy ? 'busy' : 'idle'}`;
   breakdown('mode-breakdown', totals, [['mode_auto', 'Auto Reframe'], ['mode_light', 'Light'], ['mode_balanced', 'Balanced'], ['mode_strong', 'Strong']]);
   breakdown('resolution-breakdown', totals, [['resolution_source', 'Original size'], ['resolution_uhd', 'UHD (4K)']]);
-  breakdown('rejections', totals, [['busy_rejected', 'Worker busy'], ['oversized', 'Over 500 MB']]);
+  breakdown('rejections', totals, [['busy_rejected', 'Worker busy'], ['oversized', 'Over 500 MB'], ['quota_rejected', 'Quota reached']]);
   renderPeriod();
   $('dashboard').hidden = false;
   $('status').classList.remove('error');
@@ -111,6 +112,7 @@ async function refresh() {
     const response = await fetch('/api/admin/metrics', {cache: 'no-store'});
     if (!response.ok) throw new Error('Metrics unavailable');
     render(await response.json());
+    await refreshAccounts();
   } catch (error) {
     $('status').classList.add('error');
     $('status').textContent = 'Could not load metrics. Refresh to retry.';
@@ -119,6 +121,41 @@ async function refresh() {
   } finally {
     $('refresh').disabled = false;
   }
+}
+
+async function refreshAccounts() {
+  try {
+    const response = await fetch('/api/admin/accounts', {cache: 'no-store'});
+    if (!response.ok) throw new Error('Accounts unavailable');
+    const accounts = await response.json();
+    $('accounts-status').textContent = accounts.length ? '' : 'No accounts yet.';
+    $('accounts').replaceChildren(...accounts.map(account => {
+      const row = document.createElement('tr');
+      for (const content of [account.email + (account.is_admin ? ' (Admin)' : ''), new Date(account.created_at).toLocaleDateString(), account.pro ? 'Pro' : 'Free', account.pro_until ? new Date(account.pro_until).toLocaleDateString() : '—', account.upgrade_requested_at ? 'Pending' : '—']) {
+        const cell = document.createElement('td');
+        cell.textContent = content;
+        row.append(cell);
+      }
+      const cell = document.createElement('td');
+      for (const active of account.pro ? [true, false] : [true]) {
+        const button = document.createElement('button');
+        button.className = 'compare';
+        button.textContent = active ? account.pro ? 'Extend 1 month' : 'Activate Pro' : 'End Pro';
+        button.onclick = async () => {
+          if (!confirm(active ? 'Confirm payment of Rp59,000 and add one month of Pro?' : 'End Pro access immediately?')) return;
+          button.disabled = true;
+          try {
+            const result = await fetch('/api/admin/plan', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: account.id, active})});
+            if (!result.ok) throw new Error((await result.json()).error || 'Plan change failed.');
+            await refresh();
+          } catch (error) { $('accounts-status').textContent = error.message; button.disabled = false; }
+        };
+        cell.append(button);
+      }
+      row.append(cell);
+      return row;
+    }));
+  } catch (error) { $('accounts-status').textContent = 'Could not load accounts. Refresh to retry.'; }
 }
 
 $('refresh').addEventListener('click', refresh);

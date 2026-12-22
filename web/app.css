@@ -202,3 +202,29 @@ footer a, .policy a { color: var(--focus); text-underline-offset: 3px; }
   .camera-icon { transform: scale(.7); }
   .preview-note, footer { font-size: 15px; margin-top: 20px; }
 }
+
+.account-nav { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+.account-nav a, .video-row a { color: var(--focus); }
+.account-nav .compare, .section-title .compare { margin: 0; }
+.intro .quota { margin-top: 14px; font-size: 16px; color: var(--focus); }
+.retention { border: 0; border-top: 1px solid var(--line); padding: 14px 0 0; margin: 20px 0; }
+.retention legend { font-size: 17px; font-weight: 650; padding: 0 8px 0 0; }
+.retention label { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.account-library, .pricing { margin-top: 24px; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.video-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.video-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.video-row p, #library-status, .plan p { color: var(--muted); margin-top: 6px; }
+.video-row .compare { margin: 0; }
+.plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 15px; }
+.plan > strong { font-size: 32px; }
+.plan small { color: var(--muted); font-size: 15px; font-weight: 400; }
+.plan .choose, .plan .compare { margin-top: 18px; }
+.account-dialog { color: var(--text); width: min(460px, calc(100% - 32px)); }
+.account-dialog::backdrop { background: #080c17b8; }
+.account-dialog form { display: grid; gap: 14px; }
+.account-dialog label { display: grid; gap: 7px; }
+.account-dialog input { width: 100%; min-height: 44px; background: var(--screen); color: var(--text); border: 1px solid var(--line); font: inherit; padding: 10px; border-radius: 7px; }
+.account-dialog form .compare { margin: 0; }
+#account-details p { margin-top: 8px; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .plan-grid { grid-template-columns: 1fr; } .account-nav { gap: 8px; font-size: 14px; } .account-nav .compare { padding: 8px; } .video-row { flex-wrap: wrap; } .video-row > div { flex-basis: 100%; } }

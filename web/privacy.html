@@ -26,15 +26,15 @@
     <p>SteadyFrame uses your video and its audio to create the preview and MP4 you request.</p>
     <section>
       <h2>Video storage and deletion</h2>
-      <p>SteadyFrame stores uploads on its processing server. It removes the original and intermediate files when processing ends. It automatically deletes the MP4 and any remaining job files within 24 hours of the upload starting. If the server stops unexpectedly, it deletes files left by that instance when it starts again.</p>
+      <p>SteadyFrame stores uploads on its processing server. It removes the original and intermediate files when processing ends. The resulting MP4 expires 24 hours after upload by default. Signed-in users can choose to save their export to their account and delete it manually from My videos. Saved exports persist across server restarts. Interrupted uploads and incomplete renders are cleaned up when the service restarts.</p>
     </section>
     <section>
       <h2>Preview and download links</h2>
-      <p>Anyone with access to the service and your result link can open the result until it expires or the server restarts. Keep the link private and download your result before it expires. Files you save on your device remain under your control.</p>
+      <p>Account exports require your signed-in session. Guest exports require the original IP address and result link. Files you save on your device remain under your control.</p>
     </section>
     <section>
       <h2>Accounts, tracking, and logs</h2>
-      <p>The app works without accounts or tracking cookies. It keeps daily aggregate statistics for page views, processing results, file sizes, processing times, export settings, and download requests. These statistics contain no visitor identifiers, filenames, or result links. The application server logs basic request details, such as IP address, time, and HTTP status. A hosting provider or reverse proxy can keep separate access logs.</p>
+      <p>Guests can create one video per IP address. SteadyFrame stores a keyed hash of the IP address to enforce this limit. Accounts store an email address, password hash, subscription status and usage records. A session cookie keeps signed-in users authenticated. The service also stores daily aggregate processing statistics and basic access logs. A hosting provider or reverse proxy can keep separate logs.</p>
     </section>
   </main>
 </body>
