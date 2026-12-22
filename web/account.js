@@ -68,7 +68,7 @@ async function refreshAccount() {
   try {
     const status = await api("/api/account");
     account = status.account;
-    $("quota").textContent = status.limit === null ? "Pro · Unlimited videos" : account ? `Free · ${Math.max(0, status.limit - status.used)} of 5 videos remaining this month (UTC)` : `${Math.max(0, 1 - status.used)} of 1 guest video remaining · Create an account for 5 per month`;
+    $("quota").textContent = status.limit === null ? "Pro · Unlimited videos" : account ? `Free · ${Math.max(0, status.limit - status.used)} of 5 videos remaining this month` : `${Math.max(0, 1 - status.used)} of 1 guest video remaining · Create an account for 5 per month`;
     $("account-button").textContent = account ? "My account" : "Sign in";
     $("admin-link").hidden = !account?.is_admin;
     $("retention").hidden = !account;
