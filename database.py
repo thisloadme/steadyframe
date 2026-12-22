@@ -161,7 +161,8 @@ class Database:
 
     def upgrade_request(self, account_id):
         with self.connect() as conn:
-            conn.execute("UPDATE accounts SET upgrade_requested_at=now() WHERE id=%s", (account_id,))
+            conn.execute("""UPDATE accounts SET upgrade_requested_at=COALESCE(upgrade_requested_at, now())
+                WHERE id=%s AND (pro_until IS NULL OR pro_until <= now())""", (account_id,))
 
     def accounts(self):
         with self.connect() as conn:

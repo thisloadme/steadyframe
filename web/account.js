@@ -76,8 +76,11 @@ async function refreshAccount() {
     $("auth-form").hidden = !!account;
     $("account-details").hidden = !account;
     $("free-plan").hidden = !!account;
-    $("pro-plan").disabled = Boolean(account?.pro || account?.upgrade_requested_at);
-    $("pro-plan").textContent = account?.pro ? "Pro active" : account?.upgrade_requested_at ? "Request sent" : "Request Pro";
+    $("pro-plan").disabled = Boolean(account?.pro);
+    $("pro-plan").textContent = account?.pro ? "Pro active" : account?.upgrade_requested_at ? "Continue on WhatsApp" : "Upgrade via WhatsApp";
+    $("plan-status").textContent = account?.upgrade_requested_at && !account.pro
+      ? "Awaiting payment verification by an administrator."
+      : "";
     $("account-email").textContent = account?.email || "";
     $("account-plan").textContent = account?.pro ? `Pro until ${new Date(account.pro_until).toLocaleDateString()}` : "Free plan";
     if (account) await loadLibrary();
@@ -85,13 +88,16 @@ async function refreshAccount() {
 }
 
 async function requestPro() {
-  if (busy) return;
+  if (busy || account?.pro) return;
   if (!account) { upgradeAfterAuth = true; openAccount(true); return; }
   $("pro-plan").disabled = true;
   try {
     await api("/api/upgrade", {});
-    $("plan-status").textContent = "Request received. Pro is activated after payment is confirmed by an administrator.";
-    await refreshAccount();
+    $("plan-status").textContent = "Awaiting payment verification by an administrator.";
+    $("pro-plan").textContent = "Continue on WhatsApp";
+    $("pro-plan").disabled = false;
+    const message = `Halo, saya ingin upgrade SteadyFrame ke Pro (Rp59.000/bulan).\nEmail akun: ${account.email}\nMohon informasi pembayaran dan aktivasi. Terima kasih.`;
+    window.location.assign(`https://wa.me/6282227486067?text=${encodeURIComponent(message)}`);
   } catch (error) {
     $("plan-status").textContent = error.message;
     $("pro-plan").disabled = false;
@@ -126,4 +132,5 @@ $("logout").onclick = async () => {
   catch (error) { $("auth-status").textContent = error.message; $("auth-status").hidden = false; }
 };
 window.addEventListener("video-updated", refreshAccount);
+window.addEventListener("pageshow", event => { if (event.persisted) refreshAccount(); });
 refreshAccount();
